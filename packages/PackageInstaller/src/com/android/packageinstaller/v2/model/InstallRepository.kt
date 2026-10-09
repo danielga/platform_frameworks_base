@@ -51,6 +51,7 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresFlag
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import com.android.packageinstaller.ManagedProfileTrustedInstallers
 import com.android.packageinstaller.PackageUtil.isRegisteredAppStoreUIEnabled
 import com.android.packageinstaller.PackageUtil.isThreeButtonScreenEnabled
 import com.android.packageinstaller.common.EventResultPersister
@@ -312,6 +313,7 @@ class InstallRepository(private val context: Context) : EventResultPersister.Eve
         // 2. An installer is a privileged app and it has set the
         // EXTRA_NOT_UNKNOWN_SOURCE flag to be true in the intent.
         // 3. An installer has the INSTALL_PACKAGES_AS_REGISTERED_APP_STORE permission.
+        // 4. The installer is the admin app or the app store of a work profile.
         val isIntentInstall =
             Intent.ACTION_VIEW == intent.action
                     || Intent.ACTION_INSTALL_PACKAGE == intent.action
@@ -320,7 +322,10 @@ class InstallRepository(private val context: Context) : EventResultPersister.Eve
         isTrustedSource =
             (!isIntentInstall && isInstallPkgPermissionGranted) ||
             isPrivilegedAndKnown ||
-            isInstallAsRegisteredAppStorePermissionGranted
+            isInstallAsRegisteredAppStorePermissionGranted ||
+            ManagedProfileTrustedInstallers.isTrustedSessionInstaller(
+                context, sourceInfo, originatingUid, isIntentInstall
+            )
 
         // In general case, the originatingUid is callingUid. If callingUid is INVALID_UID, return
         // InstallAborted in the check above. When the originatingUid is INVALID_UID here, it means
