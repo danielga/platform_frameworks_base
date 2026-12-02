@@ -2027,6 +2027,9 @@ public class Instrumentation {
             intent.migrateExtraStreamToClipData(who);
             intent.prepareToLeaveProcess(who);
             StorageScopesAppHooks.maybeModifyActivityIntent(who, intent);
+            if (GmsCompat.isEnabled()) {
+                GmsHooks.maybeRedirectActivityStart(intent);
+            }
             int result = ActivityTaskManager.getService().startActivity(whoThread,
                     who.getOpPackageName(), who.getAttributionTag(), intent,
                     intent.resolveTypeIfNeeded(who.getContentResolver()), token,

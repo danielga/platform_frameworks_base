@@ -27,6 +27,7 @@ import android.app.ApplicationErrorReport;
 import android.app.BroadcastOptions;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.app.admin.DevicePolicyManager;
 import android.app.compat.gms.GmsCompat;
 import android.content.ComponentName;
 import android.content.ContentValues;
@@ -460,6 +461,35 @@ public final class GmsHooks {
         }
 
         return result;
+    }
+
+    private static final String MANAGED_PROVISIONING_PACKAGE = "com.android.managedprovisioning";
+
+    // Instrumentation#execStartActivity(Context, IBinder, IBinder, Activity, Intent, int, Bundle)
+    // Called before the activity start.
+    public static void maybeRedirectActivityStart(Intent intent) {
+        if (!GmsCompat.isGmsCore()) {
+            return;
+        }
+
+        if (!DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE_FROM_TRUSTED_SOURCE
+                .equals(intent.getAction())) {
+            return;
+        }
+
+        ComponentName cn = intent.getComponent();
+        String pkg = cn != null ? cn.getPackageName() : intent.getPackage();
+        if (pkg != null && !MANAGED_PROVISIONING_PACKAGE.equals(pkg)) {
+            return;
+        }
+
+        // The default entry point for this action requires the privileged
+        // DISPATCH_PROVISIONING_MESSAGE permission. It's used by the "add work account" flow,
+        // which would otherwise crash. ManagedProvisioning accepts this alternative entry point
+        // only from signature-verified Play services, after setup, and only for a work profile.
+        intent.setComponent(new ComponentName(MANAGED_PROVISIONING_PACKAGE,
+                MANAGED_PROVISIONING_PACKAGE + ".PreProvisioningActivityViaSandboxedGms"));
+        Log.d(TAG, "redirected provisioning intent to the sandboxed GMS entry point");
     }
 
     // Instrumentation#execStartActivity(Context, IBinder, IBinder, Activity, Intent, int, Bundle)
